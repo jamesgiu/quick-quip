@@ -174,7 +174,7 @@ function App() {
           {isSetup && <>
             <section className="intro">
               <div><p>A little knowledge goes a long way. Gather your people, place your bids, and put your answers where your mouth is.</p></div>
-              <div className="intro-art" aria-hidden="true"><div className="art-star">✳</div><div className="art-bubble bubble-one">I can name <b>5!</b></div><div className="art-bubble bubble-two">Make it <b>8.</b></div><div className="art-orbit">✦</div></div>
+              <div className="intro-art" aria-hidden="true"><img className="art-logo" src={`${process.env.PUBLIC_URL}/icon.svg`} alt="" /><div className="art-bubble bubble-one">I can name <b>5!</b></div><div className="art-bubble bubble-two">Make it <b>8.</b></div><div className="art-orbit">✦</div></div>
             </section>
             <section className="panel setup-panel">
               <div className="section-heading"><div><div className="overline">FIRST THINGS FIRST <span>✦</span></div><h2>Get the gang together<span className="accent-dot">.</span></h2><p>Add everyone playing around the table.</p></div><span className="step-badge">01 / 02</span></div>

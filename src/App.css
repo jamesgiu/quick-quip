@@ -64,7 +64,7 @@ p { line-height: 1.6; }
 .intro { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 245px; padding: 34px 0 38px; }
 .intro p, .phase-title p { max-width: 460px; margin-top: 18px; color: #574374; font-size: .95rem; overflow-wrap: anywhere; }
 .intro-art { position: relative; flex: 0 0 255px; height: 190px; }
-.art-star { position: absolute; top: -18px; left: 47px; color: #ffe47e; font-size: 195px; line-height: 1; text-shadow: 0 7px 0 rgba(128,69,139,.1); animation: star-wiggle 8s ease-in-out infinite; }
+.art-logo { position: absolute; top: 0; left: 47px; width: 180px; height: 180px; filter: drop-shadow(0 7px 0 rgba(128,69,139,.1)); animation: star-wiggle 8s ease-in-out infinite; }
 .art-bubble { position: absolute; z-index: 1; padding: 12px 16px; border: 2px solid #56317a; border-radius: 18px; background: #fffaf4; box-shadow: 4px 5px 0 #8053a0; font-size: .85rem; font-weight: 700; white-space: nowrap; }
 .bubble-one { top: 31px; left: 0; transform: rotate(-8deg); }
 .bubble-two { right: 0; bottom: 21px; background: #f8c7e6; transform: rotate(7deg); }
