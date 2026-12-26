@@ -20,6 +20,17 @@ type SpeechWindow = Window & { SpeechRecognition?: new () => SpeechRecognitionIn
 
 const colors = ['peach', 'lavender', 'mint', 'yellow', 'blue', 'pink'];
 
+type Theme = 'light' | 'dark';
+const THEME_KEY = 'quick-quip-theme';
+
+function initialTheme(): Theme {
+  try {
+    const saved = window.localStorage.getItem(THEME_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch { /* Storage can be unavailable in private browsing. */ }
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
 function Hourglass({ remaining, duration }: { remaining: number; duration: number }) {
   const fraction = Math.max(0, Math.min(1, remaining / duration));
   const topHeight = 37 * fraction;
@@ -44,6 +55,7 @@ function Confetti() {
 
 function App() {
   const [game, dispatch] = useReducer(gameReducer, undefined, initialGame);
+  const [theme, setTheme] = useState<Theme>(initialTheme);
   const [name, setName] = useState('');
   const [categoryMode, setCategoryMode] = useState<'built-in' | 'custom'>('built-in');
   const [customCategory, setCustomCategory] = useState('');
@@ -76,6 +88,11 @@ function App() {
   const validDuration = duration.trim() !== '' && Number.isSafeInteger(durationSeconds) && durationSeconds >= MIN_CHALLENGE_SECONDS && durationSeconds <= MAX_CHALLENGE_SECONDS;
   const aliases = customAliases.split(/[,\n]+/).map(alias => alias.trim()).filter(Boolean);
   const validCategory = categoryMode === 'built-in' || (customCategory.trim().length > 0 && aliases.length <= 20 && aliases.every(alias => alias.length <= 100));
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try { window.localStorage.setItem(THEME_KEY, theme); } catch { /* Keep the toggle usable without storage. */ }
+  }, [theme]);
 
   useEffect(() => { setBid(game.currentBid + 1); }, [game.currentBid, game.round]);
   useEffect(() => {
@@ -148,15 +165,15 @@ function App() {
         <nav className="hud" aria-label="Game information">
           <details className="hud-menu"><summary>✦ <span>How to play</span></summary><section className="side-card how-card"><div className="side-heading"><span>THE LOWDOWN</span><span>✳</span></div><h2>Big bids.<br /><em>Quick quips.</em></h2><p>One screen, all your friends, and a whole lot of confidence.</p><div className="how-step"><span>01</span><div><b>Get a category</b><small>Something everyone can have a go at.</small></div></div><div className="how-step"><span>02</span><div><b>Bid or pass</b><small>Keep raising the stakes until one player remains.</small></div></div><div className="how-step"><span>03</span><div><b>Prove it</b><small>Name your answers before time runs out.</small></div></div><div className="side-footer">SIMPLE, RIGHT? <span>↗</span></div></section></details>
           <details className="hud-menu"><summary>♛ <span>Scores</span> <b>{game.players.length}</b></summary><section className="side-card scoreboard"><div className="side-heading"><span>THE SCOREBOARD</span><span>✦</span></div><h2>Good company<span className="accent-dot">.</span></h2>{game.players.length ? <div className="score-list">{game.players.map((player, index) => <div className="score-row" key={player.id}><span className={`avatar ${colors[index % colors.length]}`} aria-hidden="true">{player.avatar}</span><div><b>{player.name}</b><small>{game.phase === 'BIDDING' && player.id === game.currentTurnId ? '● CURRENT TURN' : game.phase === 'BIDDING' && player.passed ? 'PASSED' : game.phase === 'BIDDING' && player.id === game.currentBidderId ? 'HIGH BIDDER' : 'PLAYER'}</small></div><strong>{player.score}</strong></div>)}</div> : <div className="score-empty"><span>✺</span><p>The gang’s all here...<br />almost.</p></div>}<div className="score-bottom"><span>POINTS MAKE BRAGGING RIGHTS</span><span>↗</span></div></section></details>
+          <button type="button" className="theme-toggle" aria-label="Dark mode" aria-pressed={theme === 'dark'} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => setTheme(current => current === 'light' ? 'dark' : 'light')}><span aria-hidden="true">{theme === 'dark' ? '☀' : '☾'}</span></button>
         </nav>
       </header>
 
       <main className="wrap main-layout">
         <div className="main-column">
-          <div className="eyebrow"><span className="sparkle">✳</span> THE GAME OF THINKING ON YOUR FEET <span className="eyebrow-line" /></div>
           {isSetup && <>
             <section className="intro">
-              <div><h1>Big talk.<br /><em>Bigger bids.</em></h1><p>A little knowledge goes a long way. Gather your people, place your bids, and put your answers where your mouth is.</p></div>
+              <div><p>A little knowledge goes a long way. Gather your people, place your bids, and put your answers where your mouth is.</p></div>
               <div className="intro-art" aria-hidden="true"><div className="art-star">✳</div><div className="art-bubble bubble-one">I can name <b>5!</b></div><div className="art-bubble bubble-two">Make it <b>8.</b></div><div className="art-orbit">✦</div></div>
             </section>
             <section className="panel setup-panel">
@@ -196,7 +213,7 @@ function App() {
           {game.phase === 'ROUND_COMPLETE' && <section className="panel result-panel">{game.result?.success && <Confetti />}<div className="result-spark">✳</div><div className="overline">ROUND {String(game.round).padStart(2, '0')} COMPLETE</div><h1>{game.result?.reason === 'ALL_PASSED' ? <>No takers<br /><em>this time.</em></> : game.result?.success ? <>Well played<span className="accent-dot">.</span><br /><em>Big win.</em></> : <>Nice try<span className="accent-dot">.</span><br /><em>Next time.</em></>}</h1><p>{game.result?.reason === 'ALL_PASSED' ? 'Everyone passed before a bid was placed.' : game.result?.success ? `${leader?.name} backed up their bid and earned a point!` : `${leader?.name} ${game.result?.reason === 'TIME_EXPIRED' ? 'ran out of time' : 'ended the challenge'} with ${accepted} of ${game.currentBid} answers.`}</p><button className="button button-primary" onClick={() => dispatch({ type: 'NEXT_ROUND' })}>Next round <span>↗</span></button></section>}
         </div>
       </main>
-      <footer className="footer wrap"><span>© QUICK QUIP CLUB</span><span>MADE FOR GAME NIGHT <b>✳</b></span></footer>
+      <footer className="footer wrap"><span>© QUICK QUIP CLUB</span></footer>
     </div>
   );
 }
