@@ -2,7 +2,7 @@
 
 A shared-screen party game about big bids and quick thinking. Add at least two players, bid on how many answers you can name, then prove it before the timer runs out. The highest bidder earns one point for meeting their bid; passing without a bid ends the round without a point.
 
-Before each round, choose the built-in category rotation or enter a custom category with optional rules and aliases. Set the challenge time to any whole number from 10 to 600 seconds (60 by default). Your selections stay in the setup screen for the next round until changed or the page is reloaded.
+Before each round, choose a random built-in prompt or enter a custom category with optional rules and aliases. Built-in prompts won't repeat during a game until the pool is exhausted; use **Skip prompt** before anyone bids or passes to draw another. Set the challenge time to any whole number from 10 to 600 seconds (60 by default). Your selections stay in the setup screen for the next round until changed or the page is reloaded.
 
 ## Run locally
 
@@ -16,4 +16,4 @@ Human verification is the default. To optionally use Gemini, open **Answer verif
 
 ## MVP limitations
 
-The game is designed for one shared screen: there are no separate player devices, rooms, server, or real-time network synchronization. Game state and scores are held in memory and disappear when the page is reloaded or closed. The timer continues to run while the tab is backgrounded; pending answers need to be accepted before time expires. Categories rotate in a fixed order.
+The game is designed for one shared screen: there are no separate player devices, rooms, server, or real-time network synchronization. Game state, prompt history, and scores are held in memory and disappear when the page is reloaded or closed. The timer continues to run while the tab is backgrounded; pending answers need to be accepted before time expires.

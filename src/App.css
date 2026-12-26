@@ -148,6 +148,9 @@ textarea { width: 100%; resize: vertical; }
 .category-card p { margin-top: 10px; color: #654370; font-size: .85rem; overflow-wrap: anywhere; }
 .category-bottom { margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(112,60,99,.2); font-size: .62rem; }
 .category-bottom span { font-size: 1.1rem; }
+.category-bottom > span { font-size: inherit; }
+.skip-category { min-height: 44px; padding: 8px 14px; border: 1px solid rgba(86,49,122,.35); border-radius: 999px; background: rgba(255,255,255,.55); color: #482265; font-size: .75rem; font-weight: 900; transition: background .2s, transform .2s; }
+.skip-category:hover { background: rgba(255,255,255,.85); transform: translateY(-2px); }
 .table-players { display: flex; gap: 9px; max-width: 100%; margin-top: 16px; padding: 4px 2px 10px; overflow-x: auto; overscroll-behavior-inline: contain; -webkit-overflow-scrolling: touch; scrollbar-color: #a37db6 transparent; scrollbar-width: thin; }
 .table-player { display: flex; flex: 0 0 auto; align-items: center; gap: 9px; max-width: 230px; padding: 7px 12px 7px 7px; border: 2px solid transparent; border-radius: 999px; background: rgba(255,250,247,.7); }
 .table-player > span:last-child { min-width: 0; }

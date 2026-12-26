@@ -112,7 +112,7 @@ describe('Quick-Quip game reducer', () => {
     expect(gameReducer(custom, { type: 'START_ROUND', durationSeconds: 600 })).toBe(custom);
     const complete = apply(custom, { type: 'BID', amount: 1 }, { type: 'PASS' }, { type: 'FAIL_CHALLENGE' }, { type: 'NEXT_ROUND' });
     const next = gameReducer(complete, { type: 'START_ROUND', durationSeconds: 600 });
-    expect(next.category).toEqual(categories[1]);
+    expect(next.category).toEqual(categories[0]);
     expect(next.challengeDurationSeconds).toBe(600);
   });
 
@@ -121,6 +121,42 @@ describe('Quick-Quip game reducer', () => {
     expect(result.phase).toBe('ROUND_COMPLETE');
     expect(result.result).toEqual({ success: false, reason: 'ALL_PASSED', playerId: null });
     expect(result.players.map(player => player.score)).toEqual([0, 0, 0]);
+  });
+
+  test('randomly selects a prompt and skips without changing the turn or round', () => {
+    const setup = ready();
+    const start = gameReducer(setup, { type: 'START_ROUND', randomValue: 0.5 });
+    expect(start.category).toEqual(categories[Math.floor(categories.length / 2)]);
+    const skipped = gameReducer(start, { type: 'SKIP_CATEGORY', randomValue: 0 });
+    expect(skipped.category).toEqual(categories[0]);
+    expect(skipped.category).not.toEqual(start.category);
+    expect(skipped.currentTurnId).toBe(start.currentTurnId);
+    expect(skipped.players).toEqual(start.players);
+    expect(skipped.round).toBe(start.round);
+    expect(skipped.seenCategoryIndexes).toHaveLength(2);
+    expect(gameReducer(skipped, { type: 'SKIP_CATEGORY', randomValue: 1 })).toBe(skipped);
+    const afterPass = gameReducer(skipped, { type: 'PASS' });
+    expect(gameReducer(afterPass, { type: 'SKIP_CATEGORY' })).toBe(afterPass);
+    const afterBid = gameReducer(skipped, { type: 'BID', amount: 1 });
+    expect(gameReducer(afterBid, { type: 'SKIP_CATEGORY' })).toBe(afterBid);
+    expect(gameReducer(setup, { type: 'SKIP_CATEGORY' })).toBe(setup);
+    const custom = gameReducer(setup, { type: 'START_ROUND', category: { name: 'Custom', rules: '', aliases: [] } });
+    expect(gameReducer(custom, { type: 'SKIP_CATEGORY' })).toBe(custom);
+  });
+
+  test('does not repeat prompts until the pool is exhausted', () => {
+    let active = gameReducer(ready(), { type: 'START_ROUND', randomValue: 0 });
+    const seen = new Set([active.category!.name]);
+    for (let i = 1; i < categories.length; i++) {
+      active = gameReducer(active, { type: 'SKIP_CATEGORY', randomValue: 0 });
+      expect(seen.has(active.category!.name)).toBe(false);
+      seen.add(active.category!.name);
+    }
+    expect(seen.size).toBe(categories.length);
+    const previous = active.category;
+    active = gameReducer(active, { type: 'SKIP_CATEGORY', randomValue: 0.999 });
+    expect(active.category).not.toBe(previous);
+    expect(active.seenCategoryIndexes).toHaveLength(1);
   });
 
   test('accepting enough distinct answers scores once and resets for the next round', () => {
@@ -224,7 +260,8 @@ describe('Quick-Quip game reducer', () => {
   });
 
   test('provides categories with rules and aliases', () => {
-    expect(categories.length).toBeGreaterThanOrEqual(8);
-    expect(categories.every(category => category.name && category.rules && category.aliases.length)).toBe(true);
+    expect(categories.length).toBeGreaterThanOrEqual(50);
+    expect(categories.every(category => category.name && category.rules && Array.isArray(category.aliases))).toBe(true);
+    expect(new Set(categories.map(category => category.name.toLowerCase())).size).toBe(categories.length);
   });
 });
