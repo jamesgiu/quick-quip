@@ -2,6 +2,7 @@ import React, { useEffect, useReducer, useRef, useState } from 'react';
 import { Answer, DEFAULT_CHALLENGE_SECONDS, MAX_CHALLENGE_SECONDS, MIN_CHALLENGE_SECONDS, gameReducer, initialGame, useChallengeExpiry } from './game';
 import { randomAvatar } from './avatars';
 import { extractAnswers, validateWithGemini } from './validation';
+import { useSound } from './sound';
 import './App.css';
 
 type SpeechResult = { isFinal: boolean; 0: { transcript: string } };
@@ -71,7 +72,8 @@ function App() {
   const [validating, setValidating] = useState(false);
   const [listening, setListening] = useState(false);
   const [speechMessage, setSpeechMessage] = useState('');
-  const [, setNow] = useState(Date.now());
+  const [now, setNow] = useState(Date.now());
+  const [countdownEnd, setCountdownEnd] = useState<number | null>(null);
   const recognition = useRef<SpeechRecognitionInstance | null>(null);
   const attempted = useRef(new Set<string>());
   const activePhase = useRef(game.phase);
@@ -83,6 +85,10 @@ function App() {
   const leader = game.players.find(player => player.id === game.currentBidderId);
   const accepted = game.answers.filter(answer => answer.decision === 'ACCEPT').length;
   const remaining = game.challengeDeadline === null ? 0 : Math.max(0, Math.ceil((game.challengeDeadline - Date.now()) / 1000));
+  const countdown = countdownEnd === null ? null : Math.max(1, Math.ceil((countdownEnd - now) / 1000));
+  const sound = useSound(game.phase === 'BIDDING' || game.phase === 'CHALLENGE_READY' || game.phase === 'ANSWER_CHALLENGE');
+  const playSound = sound.play;
+  const previousAudio = useRef({ phase: game.phase, countdown, accepted: 0 });
   const Speech = (window as SpeechWindow).SpeechRecognition || (window as SpeechWindow).webkitSpeechRecognition;
   const durationSeconds = Number(duration);
   const validDuration = duration.trim() !== '' && Number.isSafeInteger(durationSeconds) && durationSeconds >= MIN_CHALLENGE_SECONDS && durationSeconds <= MAX_CHALLENGE_SECONDS;
@@ -94,7 +100,26 @@ function App() {
     try { window.localStorage.setItem(THEME_KEY, theme); } catch { /* Keep the toggle usable without storage. */ }
   }, [theme]);
 
+  useEffect(() => {
+    const previous = previousAudio.current;
+    if (countdown !== null && countdown !== previous.countdown) playSound('tick');
+    if (game.phase !== previous.phase) {
+      if (game.phase === 'ANSWER_CHALLENGE') playSound('start');
+      if (game.phase === 'ROUND_COMPLETE') playSound(game.result?.success ? 'success' : 'end');
+    } else if (game.phase === 'ANSWER_CHALLENGE' && accepted > previous.accepted) playSound('tick');
+    previousAudio.current = { phase: game.phase, countdown, accepted };
+  }, [game.phase, game.result, countdown, accepted, playSound]);
+
   useEffect(() => { setBid(game.currentBid + 1); }, [game.currentBid, game.round]);
+  useEffect(() => {
+    if (game.phase !== 'CHALLENGE_READY' || countdownEnd === null) return;
+    const update = window.setInterval(() => setNow(Date.now()), 100);
+    const start = window.setTimeout(() => {
+      setCountdownEnd(null);
+      dispatch({ type: 'START_CHALLENGE' });
+    }, Math.max(0, countdownEnd - Date.now()));
+    return () => { window.clearInterval(update); window.clearTimeout(start); };
+  }, [game.phase, countdownEnd]);
   useEffect(() => {
     if (game.phase !== 'ANSWER_CHALLENGE') return;
     setNow(Date.now());
@@ -165,6 +190,7 @@ function App() {
         <nav className="hud" aria-label="Game information">
           <details className="hud-menu"><summary>✦ <span>How to play</span></summary><section className="side-card how-card"><div className="side-heading"><span>THE LOWDOWN</span><span>✳</span></div><h2>Big bids.<br /><em>Quick quips.</em></h2><p>One screen, all your friends, and a whole lot of confidence.</p><div className="how-step"><span>01</span><div><b>Get a category</b><small>Something everyone can have a go at.</small></div></div><div className="how-step"><span>02</span><div><b>Bid or pass</b><small>Keep raising the stakes until one player remains.</small></div></div><div className="how-step"><span>03</span><div><b>Prove it</b><small>Name your answers before time runs out.</small></div></div><div className="side-footer">SIMPLE, RIGHT? <span>↗</span></div></section></details>
           <details className="hud-menu"><summary>♛ <span>Scores</span> <b>{game.players.length}</b></summary><section className="side-card scoreboard"><div className="side-heading"><span>THE SCOREBOARD</span><span>✦</span></div><h2>Good company<span className="accent-dot">.</span></h2>{game.players.length ? <div className="score-list">{game.players.map((player, index) => <div className="score-row" key={player.id}><span className={`avatar ${colors[index % colors.length]}`} aria-hidden="true">{player.avatar}</span><div><b>{player.name}</b><small>{game.phase === 'BIDDING' && player.id === game.currentTurnId ? '● CURRENT TURN' : game.phase === 'BIDDING' && player.passed ? 'PASSED' : game.phase === 'BIDDING' && player.id === game.currentBidderId ? 'HIGH BIDDER' : 'PLAYER'}</small></div><strong>{player.score}</strong></div>)}</div> : <div className="score-empty"><span>✺</span><p>The gang’s all here...<br />almost.</p></div>}<div className="score-bottom"><span>POINTS MAKE BRAGGING RIGHTS</span><span>↗</span></div></section></details>
+          <button type="button" className="theme-toggle sound-toggle" aria-label="Sound and music" aria-pressed={sound.enabled} title={sound.enabled ? 'Mute sound and music' : 'Enable sound and music'} onClick={sound.toggle}><span aria-hidden="true">{sound.enabled ? '🔊' : '🔇'}</span></button>
           <button type="button" className="theme-toggle" aria-label="Dark mode" aria-pressed={theme === 'dark'} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => setTheme(current => current === 'light' ? 'dark' : 'light')}><span aria-hidden="true">{theme === 'dark' ? '☀' : '☾'}</span></button>
         </nav>
       </header>
@@ -199,6 +225,14 @@ function App() {
             <div className="table-players" aria-label="Players at the table">{game.players.map((player, index) => <div key={player.id} className={`table-player ${player.id === game.currentTurnId ? 'is-turn' : ''} ${player.passed ? 'is-passed' : ''}`}><span className={`avatar ${colors[index % colors.length]}`} aria-hidden="true">{player.avatar}</span><span><b>{player.name}</b><small>{player.id === game.currentTurnId ? 'YOUR TURN' : player.passed ? 'PASSED' : player.id === game.currentBidderId ? 'HIGH BID' : 'IN THE GAME'}</small></span></div>)}</div>
             <section className="panel bid-panel"><div className="turn-row"><div><div className="overline">YOU’RE UP</div><h2>{currentPlayer?.name}’s turn <span className="wave">✳</span></h2></div><span className="turn-indicator"><span /> YOUR MOVE</span></div><div className="bid-content"><div className="current-bid"><span>CURRENT BID</span><strong>{game.currentBid || '—'}</strong><small>{leader ? `by ${leader.name}` : 'Be the first to bid'}</small></div><div className="bid-actions"><label htmlFor="bid-amount">I can name...</label><div className="stepper"><button aria-label="Decrease bid" onClick={() => setBid(Math.max(game.currentBid + 1, bid - 1))}>−</button><input id="bid-amount" type="number" min={game.currentBid + 1} step="1" value={bid} onChange={event => setBid(Number(event.target.value))} /><button aria-label="Increase bid" onClick={() => setBid(Math.max(game.currentBid + 1, bid + 1))}>+</button></div><div className="action-row"><button className="button button-outline" onClick={() => dispatch({ type: 'PASS' })}>Pass</button><button className="button button-primary" disabled={!Number.isSafeInteger(bid) || bid <= game.currentBid} onClick={() => dispatch({ type: 'BID', amount: bid })}>Place bid <span>↗</span></button></div></div></div></section>
           </>}
+
+          {game.phase === 'CHALLENGE_READY' && <section className="panel ready-panel">
+            <div className="overline">ROUND {String(game.round).padStart(2, '0')} <span>✦</span> THE CHALLENGE</div>
+            <h1>Ready to<br /><em>back it up?</em></h1>
+            <p>{leader?.name}, you’ve got {game.challengeDurationSeconds} seconds to name {game.currentBid}.</p>
+            <div className="ready-category"><span>YOUR CATEGORY</span><strong>{game.category?.name}</strong><small>{game.category?.rules}</small></div>
+            {countdown === null ? <button className="button button-primary" onClick={() => { const start = Date.now(); setNow(start); setCountdownEnd(start + 3000); }}>Start timer <span>↗</span></button> : <div className="countdown" role="status" aria-live="polite" aria-atomic="true"><span>GET READY</span><strong key={countdown}>{countdown}</strong><small>The timer starts after the countdown</small></div>}
+          </section>}
 
           {game.phase === 'ANSWER_CHALLENGE' && <>
             <div className="phase-title challenge-heading"><div><div className="overline">ROUND {String(game.round).padStart(2, '0')} <span>✦</span> THE CHALLENGE</div><h1>Time to<br /><em>back it up.</em></h1><p>{leader?.name}, you said you could name {game.currentBid}. Let’s hear it.</p></div><Hourglass remaining={remaining} duration={game.challengeDurationSeconds} /></div>

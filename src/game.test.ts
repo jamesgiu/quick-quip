@@ -6,7 +6,7 @@ import { Action, categories, Game, gameReducer, initialGame, useChallengeExpiry 
 const apply = (game: Game, ...actions: Action[]): Game => actions.reduce(gameReducer, game);
 const ready = (names = ['Ada', 'Bea']): Game => names.reduce((game, name) => gameReducer(game, { type: 'ADD_PLAYER', name, avatar: '🦊' }), initialGame());
 const bidding = (names?: string[]): Game => gameReducer(ready(names), { type: 'START_ROUND' });
-const challenge = (amount = 2): Game => apply(bidding(), { type: 'BID', amount }, { type: 'PASS' });
+const challenge = (amount = 2): Game => apply(bidding(), { type: 'BID', amount }, { type: 'PASS' }, { type: 'START_CHALLENGE' });
 const validation = (id: string, decision: 'ACCEPT' | 'REJECT' | 'DUPLICATE' | 'REVIEW', normalised_answer = 'answer'): Action => ({
   type: 'VALIDATION_RESULT', id, decision, normalised_answer, explanation: 'Checked', confidence: 0.9,
 });
@@ -81,9 +81,15 @@ describe('Quick-Quip game reducer', () => {
     const third = gameReducer(second, { type: 'PASS' });
     expect(third.currentTurnId).toBe(ada.id);
     const end = gameReducer(third, { type: 'PASS' });
-    expect(end.phase).toBe('ANSWER_CHALLENGE');
+    expect(end.phase).toBe('CHALLENGE_READY');
     expect(end.currentTurnId).toBe(cy.id);
-    expect(end.challengeDeadline).toBe(61000);
+    expect(end.challengeDeadline).toBeNull();
+    expect(gameReducer(end, { type: 'SUBMIT_ANSWERS', answers: ['x'] })).toBe(end);
+    now.mockReturnValue(20000);
+    const active = gameReducer(end, { type: 'START_CHALLENGE' });
+    expect(active.phase).toBe('ANSWER_CHALLENGE');
+    expect(active.challengeDeadline).toBe(80000);
+    expect(gameReducer(active, { type: 'START_CHALLENGE' })).toBe(active);
     expect(start.players.every(player => !player.passed)).toBe(true);
   });
 
@@ -92,7 +98,7 @@ describe('Quick-Quip game reducer', () => {
     const start = gameReducer(ready(), { type: 'START_ROUND', category, durationSeconds: 90 });
     expect(start.category).toEqual({ name: 'European countries', rules: 'Sovereign states only', aliases: ['UK = United Kingdom'] });
     expect(start.challengeDurationSeconds).toBe(90);
-    const active = apply(start, { type: 'BID', amount: 1 }, { type: 'PASS' });
+    const active = apply(start, { type: 'BID', amount: 1 }, { type: 'PASS' }, { type: 'START_CHALLENGE' });
     expect(active.challengeDeadline).toBe(91000);
     now.mockReturnValue(90999);
     expect(gameReducer(active, { type: 'EXPIRE_CHALLENGE' })).toBe(active);
@@ -110,7 +116,7 @@ describe('Quick-Quip game reducer', () => {
     const custom = gameReducer(setup, { type: 'START_ROUND', durationSeconds: 10, category: { name: 'Animals', rules: '', aliases: [] } });
     expect(custom.category?.rules).toBe('Name distinct answers that fit the category.');
     expect(gameReducer(custom, { type: 'START_ROUND', durationSeconds: 600 })).toBe(custom);
-    const complete = apply(custom, { type: 'BID', amount: 1 }, { type: 'PASS' }, { type: 'FAIL_CHALLENGE' }, { type: 'NEXT_ROUND' });
+    const complete = apply(custom, { type: 'BID', amount: 1 }, { type: 'PASS' }, { type: 'START_CHALLENGE' }, { type: 'FAIL_CHALLENGE' }, { type: 'NEXT_ROUND' });
     const next = gameReducer(complete, { type: 'START_ROUND', durationSeconds: 600 });
     expect(next.category).toEqual(categories[0]);
     expect(next.challengeDurationSeconds).toBe(600);

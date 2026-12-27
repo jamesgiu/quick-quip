@@ -14,7 +14,7 @@ export type Answer = {
 };
 
 export type Game = {
-  phase: 'WAITING_FOR_PLAYERS' | 'READY' | 'BIDDING' | 'ANSWER_CHALLENGE' | 'ROUND_COMPLETE';
+  phase: 'WAITING_FOR_PLAYERS' | 'READY' | 'BIDDING' | 'CHALLENGE_READY' | 'ANSWER_CHALLENGE' | 'ROUND_COMPLETE';
   players: Player[];
   round: number;
   category: Category | null;
@@ -38,6 +38,7 @@ export type Action =
   | { type: 'SKIP_CATEGORY'; randomValue?: number }
   | { type: 'BID'; amount: number }
   | { type: 'PASS' }
+  | { type: 'START_CHALLENGE' }
   | { type: 'SUBMIT_ANSWERS'; answers: string[] }
   | { type: 'REVIEW_ANSWER'; id: string; decision: 'ACCEPT' | 'REJECT' }
   | { type: 'REMOVE_ANSWER'; id: string }
@@ -164,7 +165,7 @@ function advance(game: Game, afterId: string): Game {
     if (!player.passed && player.id !== game.currentBidderId) return { ...game, currentTurnId: player.id };
   }
   if (!game.currentBidderId) return finish(game, false, 'ALL_PASSED', null);
-  return { ...game, phase: 'ANSWER_CHALLENGE', currentTurnId: game.currentBidderId, challengeDeadline: Date.now() + game.challengeDurationSeconds * 1000 };
+  return { ...game, phase: 'CHALLENGE_READY', currentTurnId: game.currentBidderId, challengeDeadline: null };
 }
 
 // Recompute exact duplicates after edits/removals/normalisation. Accepted answers
@@ -257,6 +258,9 @@ export function gameReducer(game: Game, action: Action): Game {
     case 'PASS':
       if (game.phase !== 'BIDDING' || !game.currentTurnId) return game;
       return advance({ ...game, biddingStarted: true, players: game.players.map(player => player.id === game.currentTurnId ? { ...player, passed: true } : player) }, game.currentTurnId);
+    case 'START_CHALLENGE':
+      if (game.phase !== 'CHALLENGE_READY') return game;
+      return { ...game, phase: 'ANSWER_CHALLENGE', challengeDeadline: Date.now() + game.challengeDurationSeconds * 1000 };
     case 'SUBMIT_ANSWERS': {
       if (game.phase !== 'ANSWER_CHALLENGE' || !Array.isArray(action.answers) || action.answers.length === 0 || action.answers.some(text => typeof text !== 'string' || !clean(text))) return game;
       const added: Answer[] = action.answers.map((text, index) => ({ id: `answer-${game.nextId + index}`, text: clean(text), decision: 'REVIEW', normalised_answer: clean(text), explanation: 'Awaiting review.', confidence: null, duplicateOf: null }));
