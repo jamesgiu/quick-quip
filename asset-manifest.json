@@ -1,14 +1,14 @@
 {
   "files": {
-    "main.css": "/quick-quip/static/css/main.d5ec50f7.css",
-    "main.js": "/quick-quip/static/js/main.0261b42d.js",
+    "main.css": "/quick-quip/static/css/main.54f267ab.css",
+    "main.js": "/quick-quip/static/js/main.71ad6e54.js",
     "static/media/PirateScripts-j6n7.ttf": "/quick-quip/static/media/PirateScripts-j6n7.8bf6e00e4309834ec902.ttf",
     "index.html": "/quick-quip/index.html",
-    "main.d5ec50f7.css.map": "/quick-quip/static/css/main.d5ec50f7.css.map",
-    "main.0261b42d.js.map": "/quick-quip/static/js/main.0261b42d.js.map"
+    "main.54f267ab.css.map": "/quick-quip/static/css/main.54f267ab.css.map",
+    "main.71ad6e54.js.map": "/quick-quip/static/js/main.71ad6e54.js.map"
   },
   "entrypoints": [
-    "static/css/main.d5ec50f7.css",
-    "static/js/main.0261b42d.js"
+    "static/css/main.54f267ab.css",
+    "static/js/main.71ad6e54.js"
   ]
 }
